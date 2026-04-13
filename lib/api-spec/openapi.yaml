@@ -164,6 +164,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/Video"
 
+  /videos/{id}/transcode-status:
+    get:
+      operationId: getTranscodeStatus
+      tags: [videos]
+      summary: Get transcoding status for a video
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Transcode status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Video"
+        "404":
+          description: Not found
+
 components:
   schemas:
     HealthStatus:
@@ -173,6 +194,26 @@ components:
           type: string
       required:
         - status
+
+    VideoQuality:
+      type: object
+      properties:
+        quality:
+          type: string
+        filename:
+          type: string
+        fileSize:
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+      required:
+        - quality
+        - filename
+        - fileSize
+        - width
+        - height
 
     Video:
       type: object
@@ -197,6 +238,14 @@ components:
           type: integer
         thumbnailUrl:
           type: ["string", "null"]
+        transcodeStatus:
+          type: string
+        transcodeError:
+          type: ["string", "null"]
+        qualities:
+          type: array
+          items:
+            $ref: "#/components/schemas/VideoQuality"
         createdAt:
           type: string
         updatedAt:
@@ -208,6 +257,8 @@ components:
         - fileSize
         - mimeType
         - viewCount
+        - transcodeStatus
+        - qualities
         - createdAt
         - updatedAt
 

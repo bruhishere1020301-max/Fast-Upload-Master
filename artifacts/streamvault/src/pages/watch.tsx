@@ -1,7 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, Link, useLocation } from "wouter";
-import { ArrowLeft, Eye, Calendar, HardDrive, Info, Edit, Trash2, MoreVertical } from "lucide-react";
-import { useGetVideo, useIncrementView, useListVideos, useUpdateVideo, useDeleteVideo, getGetVideoQueryKey, getListVideosQueryKey, getGetRecentVideosQueryKey, getGetVideoStatsQueryKey } from "@workspace/api-client-react";
+import { ArrowLeft, Eye, Calendar, HardDrive, Info, Edit, Trash2, MoreVertical, Loader2, CheckCircle2, AlertCircle, Clapperboard } from "lucide-react";
+import {
+  useGetVideo,
+  useIncrementView,
+  useListVideos,
+  useUpdateVideo,
+  useDeleteVideo,
+  useGetTranscodeStatus,
+  getGetVideoQueryKey,
+  getListVideosQueryKey,
+  getGetRecentVideosQueryKey,
+  getGetVideoStatsQueryKey,
+} from "@workspace/api-client-react";
 import { formatBytes, formatDuration, formatDate } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -49,6 +60,40 @@ const editSchema = z.object({
 
 type EditFormValues = z.infer<typeof editSchema>;
 
+interface QualityOption {
+  label: string;
+  src: string;
+  height: number;
+}
+
+function TranscodeStatusBanner({ status, error }: { status: string; error?: string | null }) {
+  if (status === "done") return null;
+
+  if (status === "error") {
+    return (
+      <div className="flex items-center gap-3 px-4 py-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg mb-4">
+        <AlertCircle className="w-4 h-4 shrink-0" />
+        <span>Transcoding failed: {error || "Unknown error"}. The original file can still be played.</span>
+      </div>
+    );
+  }
+
+  if (status === "pending" || status === "processing") {
+    return (
+      <div className="flex items-center gap-3 px-4 py-3 bg-primary/10 border border-primary/20 text-primary text-sm rounded-lg mb-4">
+        <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+        <span>
+          {status === "pending"
+            ? "Transcoding queued — multiple quality versions will be available shortly."
+            : "Transcoding in progress — quality options will appear once complete."}
+        </span>
+      </div>
+    );
+  }
+
+  return null;
+}
+
 export default function Watch() {
   const params = useParams();
   const id = parseInt(params.id || "0", 10);
@@ -57,18 +102,96 @@ export default function Watch() {
   const updateVideo = useUpdateVideo();
   const deleteVideo = useDeleteVideo();
   const viewedRef = useRef(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [selectedQuality, setSelectedQuality] = useState<string | null>(null);
 
   const { data: video, isLoading, error } = useGetVideo(id, { query: { enabled: !!id } });
-  
-  // Get related videos based on genre, excluding current
+
+  // Poll transcode status while it is not done/error
+  const isTranscoding = video?.transcodeStatus === "pending" || video?.transcodeStatus === "processing";
+  const { data: transcodeStatus } = useGetTranscodeStatus(id, {
+    query: {
+      enabled: !!id && isTranscoding,
+      refetchInterval: 4000,
+      refetchIntervalInBackground: false,
+    },
+  });
+
+  // When transcode finishes, update the video in cache
+  useEffect(() => {
+    if (transcodeStatus && transcodeStatus.transcodeStatus === "done") {
+      queryClient.setQueryData(getGetVideoQueryKey(id), transcodeStatus);
+    }
+  }, [transcodeStatus, id, queryClient]);
+
+  // Get the current most up-to-date video data (merge transcoding updates)
+  const currentVideo = (transcodeStatus?.transcodeStatus === "done" ? transcodeStatus : null) ?? video;
+
+  // Build quality options from transcoded versions
+  const qualityOptions: QualityOption[] = (() => {
+    const opts: QualityOption[] = [];
+    if (currentVideo?.qualities && currentVideo.qualities.length > 0) {
+      // Sort: highest quality first
+      const sorted = [...currentVideo.qualities].sort((a, b) => b.height - a.height);
+      for (const q of sorted) {
+        opts.push({
+          label: q.quality,
+          src: `/uploads/${q.filename}`,
+          height: q.height,
+        });
+      }
+    }
+    // Always add original as fallback
+    if (currentVideo?.filename) {
+      opts.push({
+        label: "Original",
+        src: `/uploads/${currentVideo.filename}`,
+        height: 0,
+      });
+    }
+    return opts;
+  })();
+
+  // Auto-select best quality when options become available
+  useEffect(() => {
+    if (qualityOptions.length > 0 && selectedQuality === null) {
+      setSelectedQuality(qualityOptions[0].label);
+    }
+  }, [qualityOptions, selectedQuality]);
+
+  const currentSrc = selectedQuality
+    ? qualityOptions.find((q) => q.label === selectedQuality)?.src ?? qualityOptions[0]?.src
+    : qualityOptions[0]?.src;
+
+  // Remember playback position when switching quality
+  const [savedTime, setSavedTime] = useState(0);
+  const handleQualityChange = useCallback(
+    (label: string) => {
+      if (videoRef.current) {
+        setSavedTime(videoRef.current.currentTime);
+      }
+      setSelectedQuality(label);
+    },
+    [],
+  );
+
+  // Restore playback position after src changes
+  const handleVideoLoaded = useCallback(() => {
+    if (videoRef.current && savedTime > 0) {
+      videoRef.current.currentTime = savedTime;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [savedTime]);
+
+  // Related videos
   const { data: relatedVideos } = useListVideos(
     { genre: video?.genre || undefined },
-    { query: { enabled: !!video?.genre } }
+    { query: { enabled: !!video?.genre } },
   );
 
   const form = useForm<EditFormValues>({
@@ -77,7 +200,7 @@ export default function Watch() {
       title: video?.title || "",
       description: video?.description || "",
       genre: video?.genre || "",
-    }
+    },
   });
 
   useEffect(() => {
@@ -96,19 +219,12 @@ export default function Watch() {
           queryClient.invalidateQueries({ queryKey: getListVideosQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetRecentVideosQueryKey() });
           setIsEditDialogOpen(false);
-          toast({
-            title: "Video updated",
-            description: "The video details have been successfully updated.",
-          });
+          toast({ title: "Video updated", description: "Details saved successfully." });
         },
-        error: () => {
-          toast({
-            title: "Update failed",
-            description: "There was an error updating the video.",
-            variant: "destructive",
-          });
-        }
-      }
+        onError: () => {
+          toast({ title: "Update failed", description: "There was an error updating the video.", variant: "destructive" });
+        },
+      },
     );
   };
 
@@ -120,21 +236,14 @@ export default function Watch() {
           queryClient.invalidateQueries({ queryKey: getListVideosQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetRecentVideosQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetVideoStatsQueryKey() });
-          toast({
-            title: "Video deleted",
-            description: "The video has been successfully removed from your library.",
-          });
+          toast({ title: "Video deleted", description: "The video has been removed from your library." });
           setLocation("/library");
         },
-        error: () => {
-          toast({
-            title: "Delete failed",
-            description: "There was an error deleting the video.",
-            variant: "destructive",
-          });
+        onError: () => {
+          toast({ title: "Delete failed", description: "There was an error deleting the video.", variant: "destructive" });
           setIsDeleteDialogOpen(false);
-        }
-      }
+        },
+      },
     );
   };
 
@@ -150,31 +259,82 @@ export default function Watch() {
     );
   }
 
-  const relatedList = relatedVideos?.filter(v => v.id !== id).slice(0, 6) || [];
+  const relatedList = relatedVideos?.filter((v) => v.id !== id).slice(0, 6) || [];
 
   return (
     <div className="min-h-screen bg-black">
-      {/* Player Section - Full width/Cinematic */}
+      {/* Player Section */}
       <div className="w-full bg-black aspect-video max-h-[85vh] relative flex items-center justify-center border-b border-border/30">
         {isLoading ? (
           <Skeleton className="w-full h-full rounded-none" />
-        ) : video ? (
+        ) : currentSrc ? (
           <video
+            ref={videoRef}
+            key={currentSrc}
             className="w-full h-full outline-none"
             controls
             autoPlay
-            poster={video.thumbnailUrl || undefined}
-            src={`/api/videos/${id}/stream`}
+            poster={currentVideo?.thumbnailUrl || undefined}
+            src={currentSrc}
+            onLoadedData={handleVideoLoaded}
           >
             Your browser does not support the video tag.
           </video>
-        ) : null}
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-4 text-muted-foreground">
+            <Clapperboard className="w-16 h-16 opacity-30" />
+            <p className="text-sm">Video not available</p>
+          </div>
+        )}
+
+        {/* Quality Selector — overlaid bottom-right inside player */}
+        {qualityOptions.length > 1 && currentVideo?.transcodeStatus === "done" && (
+          <div className="absolute bottom-14 right-4 z-10">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="bg-black/70 border-white/20 text-white hover:bg-black/90 hover:text-white text-xs px-3 py-1 h-7 backdrop-blur-sm"
+                >
+                  {selectedQuality || "Quality"}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="bg-black/90 border-white/10">
+                {qualityOptions.map((q) => (
+                  <DropdownMenuItem
+                    key={q.label}
+                    onClick={() => handleQualityChange(q.label)}
+                    className={`text-sm cursor-pointer ${
+                      selectedQuality === q.label ? "text-primary font-semibold" : "text-white/80"
+                    }`}
+                  >
+                    {q.label}
+                    {q.height > 0 && (
+                      <span className="ml-2 text-xs text-white/40">{q.height}p</span>
+                    )}
+                    {selectedQuality === q.label && (
+                      <CheckCircle2 className="w-3 h-3 ml-auto text-primary" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
       </div>
 
       {/* Content Section */}
       <div className="container max-w-[1600px] mx-auto px-4 py-8">
+        {/* Transcode status banner */}
+        {currentVideo && (
+          <TranscodeStatusBanner
+            status={currentVideo.transcodeStatus}
+            error={currentVideo.transcodeError}
+          />
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          
           {/* Main Info */}
           <div className="lg:col-span-2 space-y-6">
             {isLoading ? (
@@ -186,11 +346,11 @@ export default function Watch() {
                 </div>
                 <Skeleton className="w-full h-32" />
               </div>
-            ) : video ? (
+            ) : currentVideo ? (
               <>
                 <div>
                   <div className="flex justify-between items-start mb-4">
-                    <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-foreground">{video.title}</h1>
+                    <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-foreground">{currentVideo.title}</h1>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
@@ -202,26 +362,43 @@ export default function Watch() {
                           <Edit className="w-4 h-4 mr-2" /> Edit Details
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setIsDeleteDialogOpen(true)}>
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onClick={() => setIsDeleteDialogOpen(true)}
+                        >
                           <Trash2 className="w-4 h-4 mr-2" /> Delete Video
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  
+
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-muted-foreground mb-6">
                     <div className="flex items-center gap-2 text-foreground">
                       <Eye className="w-5 h-5 text-primary" />
-                      <span className="font-medium text-base">{video.viewCount.toLocaleString()} views</span>
+                      <span className="font-medium text-base">{currentVideo.viewCount.toLocaleString()} views</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Calendar className="w-4 h-4" />
-                      {formatDate(video.createdAt)}
+                      {formatDate(currentVideo.createdAt)}
                     </div>
-                    {video.genre && (
+                    {currentVideo.genre && (
                       <Badge variant="outline" className="border-primary/30 text-primary bg-primary/5">
-                        {video.genre}
+                        {currentVideo.genre}
                       </Badge>
+                    )}
+                    {/* Available qualities */}
+                    {currentVideo.transcodeStatus === "done" && currentVideo.qualities && currentVideo.qualities.length > 0 && (
+                      <div className="flex items-center gap-1.5">
+                        {currentVideo.qualities.map((q) => (
+                          <Badge
+                            key={q.quality}
+                            variant="secondary"
+                            className="text-[10px] px-1.5 py-0 h-5 bg-primary/10 text-primary border-0"
+                          >
+                            {q.quality}
+                          </Badge>
+                        ))}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -231,26 +408,28 @@ export default function Watch() {
                     <Info className="w-4 h-4 text-primary" /> Description
                   </h3>
                   <p className="text-muted-foreground whitespace-pre-wrap leading-relaxed">
-                    {video.description || "No description provided."}
+                    {currentVideo.description || "No description provided."}
                   </p>
-                  
+
                   <Separator className="my-6 opacity-50" />
-                  
+
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
                     <div>
                       <p className="text-muted-foreground mb-1">File Name</p>
-                      <p className="font-medium truncate" title={video.filename}>{video.filename}</p>
+                      <p className="font-medium truncate" title={currentVideo.filename}>
+                        {currentVideo.filename}
+                      </p>
                     </div>
                     <div>
                       <p className="text-muted-foreground mb-1">Size</p>
                       <p className="font-medium flex items-center gap-1">
-                        <HardDrive className="w-3.5 h-3.5" /> {formatBytes(video.fileSize)}
+                        <HardDrive className="w-3.5 h-3.5" /> {formatBytes(currentVideo.fileSize)}
                       </p>
                     </div>
-                    {video.duration && (
+                    {currentVideo.duration && (
                       <div>
                         <p className="text-muted-foreground mb-1">Duration</p>
-                        <p className="font-medium">{formatDuration(video.duration)}</p>
+                        <p className="font-medium">{formatDuration(currentVideo.duration)}</p>
                       </div>
                     )}
                   </div>
@@ -259,18 +438,26 @@ export default function Watch() {
             ) : null}
           </div>
 
-          {/* Up Next / Related */}
+          {/* Related Content */}
           <div className="space-y-6">
             <h3 className="text-xl font-bold text-foreground">Related Content</h3>
             <div className="flex flex-col gap-4">
               {!isLoading && relatedList.length === 0 ? (
                 <p className="text-muted-foreground text-sm">No related videos found.</p>
               ) : (
-                relatedList.map(relatedVideo => (
-                  <Link key={relatedVideo.id} href={`/watch/${relatedVideo.id}`} className="group flex gap-4 bg-card/30 hover:bg-card p-2 rounded-lg transition-colors">
+                relatedList.map((relatedVideo) => (
+                  <Link
+                    key={relatedVideo.id}
+                    href={`/watch/${relatedVideo.id}`}
+                    className="group flex gap-4 bg-card/30 hover:bg-card p-2 rounded-lg transition-colors"
+                  >
                     <div className="w-40 aspect-video rounded-md overflow-hidden bg-muted relative shrink-0">
                       {relatedVideo.thumbnailUrl ? (
-                        <img src={relatedVideo.thumbnailUrl} alt={relatedVideo.title} className="w-full h-full object-cover" />
+                        <img
+                          src={relatedVideo.thumbnailUrl}
+                          alt={relatedVideo.title}
+                          className="w-full h-full object-cover"
+                        />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-muted to-background">
                           <Eye className="w-6 h-6 text-primary/30" />
@@ -295,7 +482,6 @@ export default function Watch() {
               )}
             </div>
           </div>
-          
         </div>
       </div>
 
@@ -304,36 +490,25 @@ export default function Watch() {
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>Edit Video Details</DialogTitle>
-            <DialogDescription>
-              Make changes to your video's metadata.
-            </DialogDescription>
+            <DialogDescription>Make changes to your video's metadata.</DialogDescription>
           </DialogHeader>
           <form id="edit-video-form" onSubmit={form.handleSubmit(handleEdit)} className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="edit-title">Title <span className="text-destructive">*</span></Label>
-              <Input 
-                id="edit-title" 
-                {...form.register("title")}
-              />
+              <Label htmlFor="edit-title">
+                Title <span className="text-destructive">*</span>
+              </Label>
+              <Input id="edit-title" {...form.register("title")} />
               {form.formState.errors.title && (
                 <p className="text-xs text-destructive">{form.formState.errors.title.message}</p>
               )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-genre">Genre / Category</Label>
-              <Input 
-                id="edit-genre" 
-                {...form.register("genre")}
-              />
+              <Input id="edit-genre" {...form.register("genre")} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-description">Description</Label>
-              <Textarea 
-                id="edit-description" 
-                rows={4}
-                {...form.register("description")}
-                className="resize-none"
-              />
+              <Textarea id="edit-description" rows={4} {...form.register("description")} className="resize-none" />
             </div>
           </form>
           <DialogFooter>
@@ -353,12 +528,13 @@ export default function Watch() {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the video "{video?.title}" and remove its file from the server.
+              This action cannot be undone. This will permanently delete the video "{currentVideo?.title}" and remove its
+              file from the server.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteVideo.isPending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
+            <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault();
                 handleDelete();
@@ -371,7 +547,6 @@ export default function Watch() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
     </div>
   );
 }

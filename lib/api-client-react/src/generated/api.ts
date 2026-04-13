@@ -694,3 +694,90 @@ export const useIncrementView = <
 > => {
   return useMutation(getIncrementViewMutationOptions(options));
 };
+
+/**
+ * @summary Get transcoding status for a video
+ */
+export const getGetTranscodeStatusUrl = (id: number) => {
+  return `/api/videos/${id}/transcode-status`;
+};
+
+export const getTranscodeStatus = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Video> => {
+  return customFetch<Video>(getGetTranscodeStatusUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTranscodeStatusQueryKey = (id: number) => {
+  return [`/api/videos/${id}/transcode-status`] as const;
+};
+
+export const getGetTranscodeStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTranscodeStatus>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTranscodeStatus>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTranscodeStatusQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getTranscodeStatus>>
+  > = ({ signal }) => getTranscodeStatus(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTranscodeStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTranscodeStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTranscodeStatus>>
+>;
+export type GetTranscodeStatusQueryError = ErrorType<void>;
+
+/**
+ * @summary Get transcoding status for a video
+ */
+
+export function useGetTranscodeStatus<
+  TData = Awaited<ReturnType<typeof getTranscodeStatus>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTranscodeStatus>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTranscodeStatusQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

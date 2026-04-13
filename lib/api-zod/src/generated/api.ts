@@ -35,6 +35,17 @@ export const ListVideosResponseItem = zod.object({
   duration: zod.number().nullish(),
   viewCount: zod.number(),
   thumbnailUrl: zod.string().nullish(),
+  transcodeStatus: zod.string(),
+  transcodeError: zod.string().nullish(),
+  qualities: zod.array(
+    zod.object({
+      quality: zod.string(),
+      filename: zod.string(),
+      fileSize: zod.number(),
+      width: zod.number(),
+      height: zod.number(),
+    }),
+  ),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -65,6 +76,17 @@ export const GetRecentVideosResponseItem = zod.object({
   duration: zod.number().nullish(),
   viewCount: zod.number(),
   thumbnailUrl: zod.string().nullish(),
+  transcodeStatus: zod.string(),
+  transcodeError: zod.string().nullish(),
+  qualities: zod.array(
+    zod.object({
+      quality: zod.string(),
+      filename: zod.string(),
+      fileSize: zod.number(),
+      width: zod.number(),
+      height: zod.number(),
+    }),
+  ),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -88,6 +110,17 @@ export const GetVideoResponse = zod.object({
   duration: zod.number().nullish(),
   viewCount: zod.number(),
   thumbnailUrl: zod.string().nullish(),
+  transcodeStatus: zod.string(),
+  transcodeError: zod.string().nullish(),
+  qualities: zod.array(
+    zod.object({
+      quality: zod.string(),
+      filename: zod.string(),
+      fileSize: zod.number(),
+      width: zod.number(),
+      height: zod.number(),
+    }),
+  ),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -117,6 +150,17 @@ export const UpdateVideoResponse = zod.object({
   duration: zod.number().nullish(),
   viewCount: zod.number(),
   thumbnailUrl: zod.string().nullish(),
+  transcodeStatus: zod.string(),
+  transcodeError: zod.string().nullish(),
+  qualities: zod.array(
+    zod.object({
+      quality: zod.string(),
+      filename: zod.string(),
+      fileSize: zod.number(),
+      width: zod.number(),
+      height: zod.number(),
+    }),
+  ),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -146,6 +190,50 @@ export const IncrementViewResponse = zod.object({
   duration: zod.number().nullish(),
   viewCount: zod.number(),
   thumbnailUrl: zod.string().nullish(),
+  transcodeStatus: zod.string(),
+  transcodeError: zod.string().nullish(),
+  qualities: zod.array(
+    zod.object({
+      quality: zod.string(),
+      filename: zod.string(),
+      fileSize: zod.number(),
+      width: zod.number(),
+      height: zod.number(),
+    }),
+  ),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+});
+
+/**
+ * @summary Get transcoding status for a video
+ */
+export const GetTranscodeStatusParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetTranscodeStatusResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  genre: zod.string().nullish(),
+  filename: zod.string(),
+  fileSize: zod.number(),
+  mimeType: zod.string(),
+  duration: zod.number().nullish(),
+  viewCount: zod.number(),
+  thumbnailUrl: zod.string().nullish(),
+  transcodeStatus: zod.string(),
+  transcodeError: zod.string().nullish(),
+  qualities: zod.array(
+    zod.object({
+      quality: zod.string(),
+      filename: zod.string(),
+      fileSize: zod.number(),
+      width: zod.number(),
+      height: zod.number(),
+    }),
+  ),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });

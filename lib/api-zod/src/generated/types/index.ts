@@ -10,5 +10,6 @@ export * from "./healthStatus";
 export * from "./listVideosParams";
 export * from "./updateVideoBody";
 export * from "./video";
+export * from "./videoQuality";
 export * from "./videoStats";
 export * from "./videoStatsGenreCounts";

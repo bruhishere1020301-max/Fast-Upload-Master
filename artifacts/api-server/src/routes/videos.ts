@@ -11,17 +11,19 @@ import {
   UpdateVideoBody,
   DeleteVideoParams,
   IncrementViewParams,
+  GetTranscodeStatusParams,
   GetVideoResponse,
   UpdateVideoResponse,
   IncrementViewResponse,
+  GetTranscodeStatusResponse,
   ListVideosResponse,
   GetVideoStatsResponse,
   GetRecentVideosResponse,
 } from "@workspace/api-zod";
+import { UPLOADS_DIR, transcodeVideo } from "../lib/transcoder";
 
 const router: IRouter = Router();
 
-const UPLOADS_DIR = path.resolve(process.cwd(), "../../uploads");
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
@@ -39,12 +41,31 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024 * 1024 }, // 5GB
+  limits: { fileSize: 10 * 1024 * 1024 * 1024 }, // 10GB — handles large anime files
   fileFilter: (_req, file, cb) => {
-    if (file.mimetype.startsWith("video/")) {
+    // Accept all video MIME types including common anime containers
+    const allowed = [
+      "video/mp4",
+      "video/webm",
+      "video/x-matroska",
+      "video/mkv",
+      "video/avi",
+      "video/x-msvideo",
+      "video/quicktime",
+      "video/x-flv",
+      "video/x-ms-wmv",
+      "video/mpeg",
+      "video/ogg",
+      "video/3gpp",
+      "application/octet-stream", // Some browsers send MKV as this
+    ];
+    // Also accept by extension if MIME type isn't detected properly
+    const ext = path.extname(file.originalname).toLowerCase();
+    const validExts = [".mp4", ".mkv", ".webm", ".avi", ".mov", ".flv", ".wmv", ".mpg", ".mpeg", ".m4v", ".ts", ".ogv"];
+    if (allowed.includes(file.mimetype) || validExts.includes(ext)) {
       cb(null, true);
     } else {
-      cb(new Error("Only video files are allowed"));
+      cb(new Error(`Unsupported file type: ${file.mimetype} (${ext})`));
     }
   },
 });
@@ -55,9 +76,9 @@ router.post("/videos/upload", upload.single("file"), async (req, res): Promise<v
     return;
   }
 
-  const title = (req.body.title as string) || req.file.originalname.replace(/\.[^/.]+$/, "");
-  const description = (req.body.description as string) || null;
-  const genre = (req.body.genre as string) || null;
+  const title = (req.body.title as string)?.trim() || req.file.originalname.replace(/\.[^/.]+$/, "");
+  const description = (req.body.description as string)?.trim() || null;
+  const genre = (req.body.genre as string)?.trim() || null;
 
   const [video] = await db
     .insert(videosTable)
@@ -73,8 +94,15 @@ router.post("/videos/upload", upload.single("file"), async (req, res): Promise<v
     })
     .returning();
 
-  req.log.info({ videoId: video.id }, "Video uploaded");
+  req.log.info({ videoId: video.id, filename: req.file.filename }, "Video uploaded, queuing transcode");
+
+  // Respond immediately — transcoding happens in background
   res.status(201).json(GetVideoResponse.parse(video));
+
+  // Start transcoding in background (don't await)
+  transcodeVideo(video.id, req.file.filename).catch((err) => {
+    req.log.error({ videoId: video.id, err: String(err) }, "Background transcode crashed");
+  });
 });
 
 router.get("/videos/stats", async (req, res): Promise<void> => {
@@ -139,6 +167,27 @@ router.get("/videos", async (req, res): Promise<void> => {
 
   req.log.info({ count: filtered.length }, "Listed videos");
   res.json(ListVideosResponse.parse(filtered));
+});
+
+// transcode-status MUST be before /:id to avoid being caught by the param route
+router.get("/videos/:id/transcode-status", async (req, res): Promise<void> => {
+  const params = GetTranscodeStatusParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [video] = await db
+    .select()
+    .from(videosTable)
+    .where(eq(videosTable.id, params.data.id));
+
+  if (!video) {
+    res.status(404).json({ error: "Video not found" });
+    return;
+  }
+
+  res.json(GetTranscodeStatusResponse.parse(video));
 });
 
 router.get("/videos/:id", async (req, res): Promise<void> => {
@@ -207,10 +256,16 @@ router.delete("/videos/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  // Delete the file from disk
+  // Delete original file
   const filePath = path.join(UPLOADS_DIR, video.filename);
   if (fs.existsSync(filePath)) {
-    fs.unlinkSync(filePath);
+    try { fs.unlinkSync(filePath); } catch (_) { /* ignore */ }
+  }
+
+  // Delete transcoded directory
+  const transcodeDir = path.join(UPLOADS_DIR, "transcoded", String(params.data.id));
+  if (fs.existsSync(transcodeDir)) {
+    try { fs.rmSync(transcodeDir, { recursive: true, force: true }); } catch (_) { /* ignore */ }
   }
 
   req.log.info({ videoId: params.data.id }, "Deleted video");

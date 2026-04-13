@@ -1,6 +1,15 @@
-import { pgTable, text, serial, timestamp, integer, real } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, real, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+
+export const VideoQualitySchema = z.object({
+  quality: z.string(),
+  filename: z.string(),
+  fileSize: z.number(),
+  width: z.number(),
+  height: z.number(),
+});
+export type VideoQuality = z.infer<typeof VideoQualitySchema>;
 
 export const videosTable = pgTable("videos", {
   id: serial("id").primaryKey(),
@@ -13,6 +22,9 @@ export const videosTable = pgTable("videos", {
   duration: real("duration"),
   viewCount: integer("view_count").notNull().default(0),
   thumbnailUrl: text("thumbnail_url"),
+  transcodeStatus: text("transcode_status").notNull().default("pending"),
+  transcodeError: text("transcode_error"),
+  qualities: jsonb("qualities").$type<VideoQuality[]>().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
@@ -20,6 +32,9 @@ export const videosTable = pgTable("videos", {
 export const insertVideoSchema = createInsertSchema(videosTable).omit({
   id: true,
   viewCount: true,
+  transcodeStatus: true,
+  transcodeError: true,
+  qualities: true,
   createdAt: true,
   updatedAt: true,
 });

@@ -9,6 +9,14 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface VideoQuality {
+  quality: string;
+  filename: string;
+  fileSize: number;
+  width: number;
+  height: number;
+}
+
 export interface Video {
   id: number;
   title: string;
@@ -24,6 +32,10 @@ export interface Video {
   viewCount: number;
   /** @nullable */
   thumbnailUrl?: string | null;
+  transcodeStatus: string;
+  /** @nullable */
+  transcodeError?: string | null;
+  qualities: VideoQuality[];
   createdAt: string;
   updatedAt: string;
 }

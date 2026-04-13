@@ -5,6 +5,7 @@
  * StreamVault API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { VideoQuality } from "./videoQuality";
 
 export interface Video {
   id: number;
@@ -21,6 +22,10 @@ export interface Video {
   viewCount: number;
   /** @nullable */
   thumbnailUrl?: string | null;
+  transcodeStatus: string;
+  /** @nullable */
+  transcodeError?: string | null;
+  qualities: VideoQuality[];
   createdAt: string;
   updatedAt: string;
 }

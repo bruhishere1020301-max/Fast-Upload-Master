@@ -44,10 +44,22 @@ export default function Upload() {
     }
   });
 
+  const VALID_VIDEO_EXTENSIONS = [
+    ".mp4", ".mkv", ".webm", ".avi", ".mov", ".flv",
+    ".wmv", ".mpg", ".mpeg", ".m4v", ".ts", ".ogv", ".3gp",
+  ];
+
+  const isValidVideoFile = (f: File) => {
+    if (f.type.startsWith("video/")) return true;
+    // Fallback: check extension (MKV often comes as application/octet-stream)
+    const ext = "." + f.name.split(".").pop()?.toLowerCase();
+    return VALID_VIDEO_EXTENSIONS.includes(ext);
+  };
+
   const handleFileSelect = (selectedFile: File | null) => {
     if (selectedFile) {
-      if (!selectedFile.type.startsWith('video/')) {
-        setErrorMessage("Please select a valid video file.");
+      if (!isValidVideoFile(selectedFile)) {
+        setErrorMessage("Please select a valid video file (MP4, MKV, AVI, MOV, WebM, etc.).");
         return;
       }
       setFile(selectedFile);
@@ -189,12 +201,12 @@ export default function Upload() {
               onDrop={onDrop}
               onClick={() => !file && fileInputRef.current?.click()}
             >
-              <input 
-                type="file" 
-                ref={fileInputRef} 
-                onChange={(e) => handleFileSelect(e.target.files?.[0] || null)} 
-                accept="video/*" 
-                className="hidden" 
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={(e) => handleFileSelect(e.target.files?.[0] || null)}
+                accept="video/*,.mkv,.avi,.mov,.flv,.wmv,.mpg,.mpeg,.m4v,.ts,.ogv,.3gp"
+                className="hidden"
               />
               
               {file ? (
@@ -233,7 +245,7 @@ export default function Upload() {
                     <p className="text-sm text-muted-foreground">or click to browse files</p>
                   </div>
                   <p className="text-xs text-muted-foreground mt-4 border border-border rounded px-2 py-1">
-                    MP4, WebM, MKV up to any size
+                    MP4, MKV, AVI, MOV, WebM, and more — up to 10GB
                   </p>
                 </div>
               )}
@@ -254,8 +266,8 @@ export default function Upload() {
                 <div className="space-y-4">
                   <div className="flex justify-between items-end mb-2">
                     <span className="text-sm font-medium">
-                      {uploadState === "processing" ? "Processing on server..." : 
-                       uploadState === "success" ? "Upload complete!" : 
+                      {uploadState === "processing" ? "Saved! Transcoding to 480p / 720p / 1080p in background..." :
+                       uploadState === "success" ? "Upload complete! Transcoding will continue in background." :
                        `Uploading... ${Math.round(progress)}%`}
                     </span>
                     {uploadState === "uploading" && (
