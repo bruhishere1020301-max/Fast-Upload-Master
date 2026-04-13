@@ -24,6 +24,14 @@ import { UPLOADS_DIR, transcodeVideo } from "../lib/transcoder";
 
 const router: IRouter = Router();
 
+/**
+ * Converts all Date objects in a DB row to ISO strings so Zod
+ * schemas (which expect `string` for date fields) don't reject them.
+ */
+function serializable<T>(row: T): T {
+  return JSON.parse(JSON.stringify(row)) as T;
+}
+
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
@@ -97,7 +105,7 @@ router.post("/videos/upload", upload.single("file"), async (req, res): Promise<v
   req.log.info({ videoId: video.id, filename: req.file.filename }, "Video uploaded, queuing transcode");
 
   // Respond immediately — transcoding happens in background
-  res.status(201).json(GetVideoResponse.parse(video));
+  res.status(201).json(GetVideoResponse.parse(serializable(video)));
 
   // Start transcoding in background (don't await)
   transcodeVideo(video.id, req.file.filename).catch((err) => {
@@ -137,7 +145,7 @@ router.get("/videos/recent", async (req, res): Promise<void> => {
     .limit(8);
 
   req.log.info("Fetched recent videos");
-  res.json(GetRecentVideosResponse.parse(videos));
+  res.json(GetRecentVideosResponse.parse(serializable(videos)));
 });
 
 router.get("/videos", async (req, res): Promise<void> => {
@@ -166,7 +174,7 @@ router.get("/videos", async (req, res): Promise<void> => {
     : videos;
 
   req.log.info({ count: filtered.length }, "Listed videos");
-  res.json(ListVideosResponse.parse(filtered));
+  res.json(ListVideosResponse.parse(serializable(filtered)));
 });
 
 // transcode-status MUST be before /:id to avoid being caught by the param route
@@ -187,7 +195,7 @@ router.get("/videos/:id/transcode-status", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(GetTranscodeStatusResponse.parse(video));
+  res.json(GetTranscodeStatusResponse.parse(serializable(video)));
 });
 
 router.get("/videos/:id", async (req, res): Promise<void> => {
@@ -208,7 +216,7 @@ router.get("/videos/:id", async (req, res): Promise<void> => {
   }
 
   req.log.info({ videoId: video.id }, "Fetched video");
-  res.json(GetVideoResponse.parse(video));
+  res.json(GetVideoResponse.parse(serializable(video)));
 });
 
 router.patch("/videos/:id", async (req, res): Promise<void> => {
@@ -236,7 +244,7 @@ router.patch("/videos/:id", async (req, res): Promise<void> => {
   }
 
   req.log.info({ videoId: video.id }, "Updated video");
-  res.json(UpdateVideoResponse.parse(video));
+  res.json(UpdateVideoResponse.parse(serializable(video)));
 });
 
 router.delete("/videos/:id", async (req, res): Promise<void> => {
@@ -291,7 +299,7 @@ router.post("/videos/:id/view", async (req, res): Promise<void> => {
   }
 
   req.log.info({ videoId: video.id, viewCount: video.viewCount }, "View incremented");
-  res.json(IncrementViewResponse.parse(video));
+  res.json(IncrementViewResponse.parse(serializable(video)));
 });
 
 export default router;
