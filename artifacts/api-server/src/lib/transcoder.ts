@@ -78,8 +78,9 @@ async function transcodeToQuality(
       "-i", inputPath,
       "-vf", `scale=-2:${targetHeight}`,
       "-c:v", "libx264",
-      "-preset", "fast",
-      "-crf", "23",
+      "-preset", "ultrafast",
+      "-crf", "28",
+      "-threads", "0",
       "-c:a", "aac",
       "-b:a", "128k",
       "-movflags", "+faststart",
@@ -226,50 +227,53 @@ export async function transcodeVideo(videoId: number, filename: string): Promise
     return;
   }
 
+  // All qualities run in parallel — each updates the DB the moment it finishes
+  // so the watch page can show each resolution as soon as it's ready.
   const completedQualities: VideoQuality[] = [];
   let lastError: string | null = null;
 
-  for (const q of applicableQualities) {
-    const outputPath = path.join(transcodeDir, `${q.name}.mp4`);
-    logger.info({ videoId, quality: q.name }, "Transcoding quality");
+  await Promise.all(
+    applicableQualities.map(async (q) => {
+      const outputPath = path.join(transcodeDir, `${q.name}.mp4`);
+      logger.info({ videoId, quality: q.name }, "Transcoding quality (parallel)");
 
-    try {
-      await transcodeToQuality(inputPath, outputPath, q.height);
+      try {
+        await transcodeToQuality(inputPath, outputPath, q.height);
 
-      // Calculate actual output width (maintaining aspect ratio, even number)
-      const aspectRatio = width / srcHeight;
-      const outWidth = Math.round((aspectRatio * q.height) / 2) * 2;
+        const aspectRatio = width / srcHeight;
+        const outWidth = Math.round((aspectRatio * q.height) / 2) * 2;
+        const fileSize = fs.existsSync(outputPath) ? fs.statSync(outputPath).size : 0;
 
-      const fileSize = fs.existsSync(outputPath) ? fs.statSync(outputPath).size : 0;
-      completedQualities.push({
-        quality: q.name,
-        filename: `transcoded/${videoId}/${q.name}.mp4`,
-        fileSize,
-        width: outWidth,
-        height: q.height,
-      });
+        const newQuality: VideoQuality = {
+          quality: q.name,
+          filename: `transcoded/${videoId}/${q.name}.mp4`,
+          fileSize,
+          width: outWidth,
+          height: q.height,
+        };
 
-      // Update DB incrementally so status is visible as each quality completes
-      await db
-        .update(videosTable)
-        .set({ qualities: completedQualities })
-        .where(eq(videosTable.id, videoId));
+        // JS is single-threaded — push is atomic between async boundaries
+        completedQualities.push(newQuality);
 
-      logger.info({ videoId, quality: q.name, fileSize }, "Quality transcoded successfully");
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : String(err);
-      logger.error({ videoId, quality: q.name, err: lastError }, "Quality transcode failed");
-    }
-  }
+        // Persist immediately so watch page can switch to this quality right away
+        const sorted = [...completedQualities].sort((a, b) => b.height - a.height);
+        await db
+          .update(videosTable)
+          .set({ qualities: sorted })
+          .where(eq(videosTable.id, videoId));
+
+        logger.info({ videoId, quality: q.name, fileSize }, "Quality transcoded successfully");
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : String(err);
+        logger.error({ videoId, quality: q.name, err: lastError }, "Quality transcode failed");
+      }
+    }),
+  );
 
   if (completedQualities.length === 0) {
-    // All qualities failed
     await db
       .update(videosTable)
-      .set({
-        transcodeStatus: "error",
-        transcodeError: lastError ?? "All qualities failed",
-      })
+      .set({ transcodeStatus: "error", transcodeError: lastError ?? "All qualities failed" })
       .where(eq(videosTable.id, videoId));
     logger.error({ videoId }, "All transcode qualities failed");
   } else {
