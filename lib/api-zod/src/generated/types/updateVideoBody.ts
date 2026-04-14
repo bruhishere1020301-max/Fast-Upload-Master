@@ -14,4 +14,10 @@ export interface UpdateVideoBody {
   genre?: string | null;
   /** @nullable */
   thumbnailUrl?: string | null;
+  /** @nullable */
+  seriesId?: number | null;
+  /** @nullable */
+  episodeNumber?: number | null;
+  /** @nullable */
+  seasonNumber?: number | null;
 }

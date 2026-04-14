@@ -26,6 +26,12 @@ export interface Video {
   /** @nullable */
   transcodeError?: string | null;
   qualities: VideoQuality[];
+  /** @nullable */
+  seriesId?: number | null;
+  /** @nullable */
+  episodeNumber?: number | null;
+  /** @nullable */
+  seasonNumber?: number | null;
   createdAt: string;
   updatedAt: string;
 }

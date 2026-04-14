@@ -22,6 +22,7 @@ export const HealthCheckResponse = zod.object({
 export const ListVideosQueryParams = zod.object({
   genre: zod.coerce.string().optional(),
   search: zod.coerce.string().optional(),
+  seriesId: zod.coerce.number().optional(),
 });
 
 export const ListVideosResponseItem = zod.object({
@@ -46,6 +47,9 @@ export const ListVideosResponseItem = zod.object({
       height: zod.number(),
     }),
   ),
+  seriesId: zod.number().nullish(),
+  episodeNumber: zod.number().nullish(),
+  seasonNumber: zod.number().nullish(),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -87,6 +91,9 @@ export const GetRecentVideosResponseItem = zod.object({
       height: zod.number(),
     }),
   ),
+  seriesId: zod.number().nullish(),
+  episodeNumber: zod.number().nullish(),
+  seasonNumber: zod.number().nullish(),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -121,6 +128,9 @@ export const GetVideoResponse = zod.object({
       height: zod.number(),
     }),
   ),
+  seriesId: zod.number().nullish(),
+  episodeNumber: zod.number().nullish(),
+  seasonNumber: zod.number().nullish(),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -137,6 +147,9 @@ export const UpdateVideoBody = zod.object({
   description: zod.string().nullish(),
   genre: zod.string().nullish(),
   thumbnailUrl: zod.string().nullish(),
+  seriesId: zod.number().nullish(),
+  episodeNumber: zod.number().nullish(),
+  seasonNumber: zod.number().nullish(),
 });
 
 export const UpdateVideoResponse = zod.object({
@@ -161,6 +174,9 @@ export const UpdateVideoResponse = zod.object({
       height: zod.number(),
     }),
   ),
+  seriesId: zod.number().nullish(),
+  episodeNumber: zod.number().nullish(),
+  seasonNumber: zod.number().nullish(),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -201,6 +217,9 @@ export const IncrementViewResponse = zod.object({
       height: zod.number(),
     }),
   ),
+  seriesId: zod.number().nullish(),
+  episodeNumber: zod.number().nullish(),
+  seasonNumber: zod.number().nullish(),
   createdAt: zod.string(),
   updatedAt: zod.string(),
 });
@@ -234,6 +253,146 @@ export const GetTranscodeStatusResponse = zod.object({
       height: zod.number(),
     }),
   ),
+  seriesId: zod.number().nullish(),
+  episodeNumber: zod.number().nullish(),
+  seasonNumber: zod.number().nullish(),
   createdAt: zod.string(),
   updatedAt: zod.string(),
+});
+
+/**
+ * @summary List chat messages for a video
+ */
+export const ListChatMessagesParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ListChatMessagesQueryParams = zod.object({
+  since: zod.coerce
+    .number()
+    .optional()
+    .describe("Return only messages with id greater than this value"),
+});
+
+export const ListChatMessagesResponseItem = zod.object({
+  id: zod.number(),
+  videoId: zod.number(),
+  username: zod.string(),
+  message: zod.string(),
+  createdAt: zod.string(),
+});
+export const ListChatMessagesResponse = zod.array(ListChatMessagesResponseItem);
+
+/**
+ * @summary Post a chat message
+ */
+export const PostChatMessageParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const PostChatMessageBody = zod.object({
+  username: zod.string(),
+  message: zod.string(),
+});
+
+/**
+ * @summary List all anime series
+ */
+export const ListSeriesResponseItem = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  coverImageUrl: zod.string().nullish(),
+  genre: zod.string().nullish(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+});
+export const ListSeriesResponse = zod.array(ListSeriesResponseItem);
+
+/**
+ * @summary Create a new series
+ */
+export const CreateSeriesBody = zod.object({
+  title: zod.string(),
+  description: zod.string().nullish(),
+  coverImageUrl: zod.string().nullish(),
+  genre: zod.string().nullish(),
+});
+
+/**
+ * @summary Get a single series with its episodes
+ */
+export const GetSeriesParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetSeriesResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  coverImageUrl: zod.string().nullish(),
+  genre: zod.string().nullish(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+  episodes: zod.array(
+    zod.object({
+      id: zod.number(),
+      title: zod.string(),
+      description: zod.string().nullish(),
+      genre: zod.string().nullish(),
+      filename: zod.string(),
+      fileSize: zod.number(),
+      mimeType: zod.string(),
+      duration: zod.number().nullish(),
+      viewCount: zod.number(),
+      thumbnailUrl: zod.string().nullish(),
+      transcodeStatus: zod.string(),
+      transcodeError: zod.string().nullish(),
+      qualities: zod.array(
+        zod.object({
+          quality: zod.string(),
+          filename: zod.string(),
+          fileSize: zod.number(),
+          width: zod.number(),
+          height: zod.number(),
+        }),
+      ),
+      seriesId: zod.number().nullish(),
+      episodeNumber: zod.number().nullish(),
+      seasonNumber: zod.number().nullish(),
+      createdAt: zod.string(),
+      updatedAt: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Update series metadata
+ */
+export const UpdateSeriesParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateSeriesBody = zod.object({
+  title: zod.string(),
+  description: zod.string().nullish(),
+  coverImageUrl: zod.string().nullish(),
+  genre: zod.string().nullish(),
+});
+
+export const UpdateSeriesResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string().nullish(),
+  coverImageUrl: zod.string().nullish(),
+  genre: zod.string().nullish(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+});
+
+/**
+ * @summary Delete a series (does not delete episodes)
+ */
+export const DeleteSeriesParams = zod.object({
+  id: zod.coerce.number(),
 });

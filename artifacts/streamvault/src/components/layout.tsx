@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Play, Upload, Library, Menu, Search, Video as VideoIcon } from "lucide-react";
+import { Play, Upload, Library, Menu, Tv2, Video as VideoIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
@@ -9,6 +9,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: "/", label: "Home", icon: Play },
     { href: "/library", label: "Library", icon: Library },
+    { href: "/series", label: "Series", icon: Tv2 },
     { href: "/upload", label: "Upload", icon: Upload },
   ];
 
@@ -19,9 +20,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="mr-4 hidden md:flex">
             <Link href="/" className="mr-6 flex items-center space-x-2 text-primary hover:text-primary/90 transition-colors">
               <VideoIcon className="h-6 w-6" />
-              <span className="hidden font-bold sm:inline-block">
-                StreamVault
-              </span>
+              <span className="hidden font-bold sm:inline-block">StreamVault</span>
             </Link>
             <nav className="flex items-center space-x-6 text-sm font-medium">
               {navItems.map((item) => (
@@ -29,7 +28,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   className={`transition-colors hover:text-foreground/80 ${
-                    location === item.href ? "text-foreground" : "text-foreground/60"
+                    location === item.href || (item.href !== "/" && location.startsWith(item.href))
+                      ? "text-foreground"
+                      : "text-foreground/60"
                   }`}
                 >
                   {item.label}
@@ -37,7 +38,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               ))}
             </nav>
           </div>
-          
+
           <Sheet>
             <SheetTrigger asChild>
               <Button
@@ -82,9 +83,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="flex-1">
-        {children}
-      </main>
+      <main className="flex-1">{children}</main>
     </div>
   );
 }

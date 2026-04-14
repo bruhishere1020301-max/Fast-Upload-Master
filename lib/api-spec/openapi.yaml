@@ -11,6 +11,10 @@ tags:
     description: Health operations
   - name: videos
     description: Video operations
+  - name: series
+    description: Anime series operations
+  - name: chat
+    description: Chat/comment operations
 paths:
   /healthz:
     get:
@@ -43,6 +47,11 @@ paths:
           required: false
           schema:
             type: string
+        - name: seriesId
+          in: query
+          required: false
+          schema:
+            type: integer
       responses:
         "200":
           description: List of videos
@@ -185,6 +194,149 @@ paths:
         "404":
           description: Not found
 
+  /videos/{id}/chat:
+    get:
+      operationId: listChatMessages
+      tags: [chat]
+      summary: List chat messages for a video
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: since
+          in: query
+          required: false
+          description: Return only messages with id greater than this value
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Chat messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMessage"
+
+    post:
+      operationId: postChatMessage
+      tags: [chat]
+      summary: Post a chat message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostChatMessageBody"
+      responses:
+        "201":
+          description: Created message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessage"
+
+  /series:
+    get:
+      operationId: listSeries
+      tags: [series]
+      summary: List all anime series
+      responses:
+        "200":
+          description: List of series
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Series"
+
+    post:
+      operationId: createSeries
+      tags: [series]
+      summary: Create a new series
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSeriesBody"
+      responses:
+        "201":
+          description: Created series
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Series"
+
+  /series/{id}:
+    get:
+      operationId: getSeries
+      tags: [series]
+      summary: Get a single series with its episodes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Series with episodes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeriesWithEpisodes"
+        "404":
+          description: Not found
+
+    patch:
+      operationId: updateSeries
+      tags: [series]
+      summary: Update series metadata
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSeriesBody"
+      responses:
+        "200":
+          description: Updated series
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Series"
+
+    delete:
+      operationId: deleteSeries
+      tags: [series]
+      summary: Delete a series (does not delete episodes)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
 components:
   schemas:
     HealthStatus:
@@ -246,6 +398,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/VideoQuality"
+        seriesId:
+          type: ["integer", "null"]
+        episodeNumber:
+          type: ["integer", "null"]
+        seasonNumber:
+          type: ["integer", "null"]
         createdAt:
           type: string
         updatedAt:
@@ -273,6 +431,12 @@ components:
           type: ["string", "null"]
         thumbnailUrl:
           type: ["string", "null"]
+        seriesId:
+          type: ["integer", "null"]
+        episodeNumber:
+          type: ["integer", "null"]
+        seasonNumber:
+          type: ["integer", "null"]
 
     VideoStats:
       type: object
@@ -292,3 +456,99 @@ components:
         - totalViews
         - totalSizeBytes
         - genreCounts
+
+    Series:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        coverImageUrl:
+          type: ["string", "null"]
+        genre:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - title
+        - createdAt
+        - updatedAt
+
+    SeriesWithEpisodes:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        coverImageUrl:
+          type: ["string", "null"]
+        genre:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        episodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Video"
+      required:
+        - id
+        - title
+        - createdAt
+        - updatedAt
+        - episodes
+
+    CreateSeriesBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        coverImageUrl:
+          type: ["string", "null"]
+        genre:
+          type: ["string", "null"]
+      required:
+        - title
+
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        videoId:
+          type: integer
+        username:
+          type: string
+        message:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - videoId
+        - username
+        - message
+        - createdAt
+
+    PostChatMessageBody:
+      type: object
+      properties:
+        username:
+          type: string
+        message:
+          type: string
+      required:
+        - username
+        - message

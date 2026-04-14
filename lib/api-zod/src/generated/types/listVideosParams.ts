@@ -9,4 +9,5 @@
 export type ListVideosParams = {
   genre?: string;
   search?: string;
+  seriesId?: number;
 };

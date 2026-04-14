@@ -6,8 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./chatMessage";
+export * from "./createSeriesBody";
 export * from "./healthStatus";
+export * from "./listChatMessagesParams";
 export * from "./listVideosParams";
+export * from "./postChatMessageBody";
+export * from "./series";
+export * from "./seriesWithEpisodes";
 export * from "./updateVideoBody";
 export * from "./video";
 export * from "./videoQuality";

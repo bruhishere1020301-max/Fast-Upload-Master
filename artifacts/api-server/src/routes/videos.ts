@@ -87,6 +87,9 @@ router.post("/videos/upload", upload.single("file"), async (req, res): Promise<v
   const title = (req.body.title as string)?.trim() || req.file.originalname.replace(/\.[^/.]+$/, "");
   const description = (req.body.description as string)?.trim() || null;
   const genre = (req.body.genre as string)?.trim() || null;
+  const seriesId = req.body.seriesId ? parseInt(req.body.seriesId as string, 10) : null;
+  const episodeNumber = req.body.episodeNumber ? parseInt(req.body.episodeNumber as string, 10) : null;
+  const seasonNumber = req.body.seasonNumber ? parseInt(req.body.seasonNumber as string, 10) : 1;
 
   const [video] = await db
     .insert(videosTable)
@@ -99,6 +102,9 @@ router.post("/videos/upload", upload.single("file"), async (req, res): Promise<v
       mimeType: req.file.mimetype,
       thumbnailUrl: null,
       duration: null,
+      seriesId: seriesId || null,
+      episodeNumber: episodeNumber || null,
+      seasonNumber: seasonNumber || 1,
     })
     .returning();
 
@@ -155,12 +161,20 @@ router.get("/videos", async (req, res): Promise<void> => {
     return;
   }
 
-  const { genre, search } = parsed.data;
+  const { genre, search, seriesId } = parsed.data as { genre?: string; search?: string; seriesId?: number };
 
   let query = db.select().from(videosTable).orderBy(desc(videosTable.createdAt)).$dynamic();
 
   if (genre) {
     query = query.where(eq(videosTable.genre, genre));
+  } else if (seriesId) {
+    const { asc } = await import("drizzle-orm");
+    query = db
+      .select()
+      .from(videosTable)
+      .where(eq(videosTable.seriesId, seriesId))
+      .orderBy(asc(videosTable.seasonNumber), asc(videosTable.episodeNumber))
+      .$dynamic();
   }
 
   const videos = await query;

@@ -25,6 +25,10 @@ export const videosTable = pgTable("videos", {
   transcodeStatus: text("transcode_status").notNull().default("pending"),
   transcodeError: text("transcode_error"),
   qualities: jsonb("qualities").$type<VideoQuality[]>().default([]),
+  // Series / episode fields
+  seriesId: integer("series_id"),
+  episodeNumber: integer("episode_number"),
+  seasonNumber: integer("season_number").default(1),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

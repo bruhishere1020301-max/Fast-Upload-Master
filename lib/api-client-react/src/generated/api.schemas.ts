@@ -36,6 +36,12 @@ export interface Video {
   /** @nullable */
   transcodeError?: string | null;
   qualities: VideoQuality[];
+  /** @nullable */
+  seriesId?: number | null;
+  /** @nullable */
+  episodeNumber?: number | null;
+  /** @nullable */
+  seasonNumber?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -48,6 +54,12 @@ export interface UpdateVideoBody {
   genre?: string | null;
   /** @nullable */
   thumbnailUrl?: string | null;
+  /** @nullable */
+  seriesId?: number | null;
+  /** @nullable */
+  episodeNumber?: number | null;
+  /** @nullable */
+  seasonNumber?: number | null;
 }
 
 export type VideoStatsGenreCounts = { [key: string]: number };
@@ -59,7 +71,65 @@ export interface VideoStats {
   genreCounts: VideoStatsGenreCounts;
 }
 
+export interface Series {
+  id: number;
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  coverImageUrl?: string | null;
+  /** @nullable */
+  genre?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SeriesWithEpisodes {
+  id: number;
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  coverImageUrl?: string | null;
+  /** @nullable */
+  genre?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  episodes: Video[];
+}
+
+export interface CreateSeriesBody {
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  coverImageUrl?: string | null;
+  /** @nullable */
+  genre?: string | null;
+}
+
+export interface ChatMessage {
+  id: number;
+  videoId: number;
+  username: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface PostChatMessageBody {
+  username: string;
+  message: string;
+}
+
 export type ListVideosParams = {
   genre?: string;
   search?: string;
+  seriesId?: number;
+};
+
+export type ListChatMessagesParams = {
+  /**
+   * Return only messages with id greater than this value
+   */
+  since?: number;
 };

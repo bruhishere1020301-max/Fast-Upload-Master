@@ -17,8 +17,14 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  ChatMessage,
+  CreateSeriesBody,
   HealthStatus,
+  ListChatMessagesParams,
   ListVideosParams,
+  PostChatMessageBody,
+  Series,
+  SeriesWithEpisodes,
   UpdateVideoBody,
   Video,
   VideoStats,
@@ -781,3 +787,615 @@ export function useGetTranscodeStatus<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List chat messages for a video
+ */
+export const getListChatMessagesUrl = (
+  id: number,
+  params?: ListChatMessagesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/videos/${id}/chat?${stringifiedParams}`
+    : `/api/videos/${id}/chat`;
+};
+
+export const listChatMessages = async (
+  id: number,
+  params?: ListChatMessagesParams,
+  options?: RequestInit,
+): Promise<ChatMessage[]> => {
+  return customFetch<ChatMessage[]>(getListChatMessagesUrl(id, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListChatMessagesQueryKey = (
+  id: number,
+  params?: ListChatMessagesParams,
+) => {
+  return [`/api/videos/${id}/chat`, ...(params ? [params] : [])] as const;
+};
+
+export const getListChatMessagesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listChatMessages>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  params?: ListChatMessagesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listChatMessages>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListChatMessagesQueryKey(id, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listChatMessages>>
+  > = ({ signal }) =>
+    listChatMessages(id, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listChatMessages>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListChatMessagesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listChatMessages>>
+>;
+export type ListChatMessagesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List chat messages for a video
+ */
+
+export function useListChatMessages<
+  TData = Awaited<ReturnType<typeof listChatMessages>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  params?: ListChatMessagesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listChatMessages>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListChatMessagesQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Post a chat message
+ */
+export const getPostChatMessageUrl = (id: number) => {
+  return `/api/videos/${id}/chat`;
+};
+
+export const postChatMessage = async (
+  id: number,
+  postChatMessageBody: PostChatMessageBody,
+  options?: RequestInit,
+): Promise<ChatMessage> => {
+  return customFetch<ChatMessage>(getPostChatMessageUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(postChatMessageBody),
+  });
+};
+
+export const getPostChatMessageMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof postChatMessage>>,
+    TError,
+    { id: number; data: BodyType<PostChatMessageBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof postChatMessage>>,
+  TError,
+  { id: number; data: BodyType<PostChatMessageBody> },
+  TContext
+> => {
+  const mutationKey = ["postChatMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof postChatMessage>>,
+    { id: number; data: BodyType<PostChatMessageBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return postChatMessage(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PostChatMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof postChatMessage>>
+>;
+export type PostChatMessageMutationBody = BodyType<PostChatMessageBody>;
+export type PostChatMessageMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Post a chat message
+ */
+export const usePostChatMessage = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof postChatMessage>>,
+    TError,
+    { id: number; data: BodyType<PostChatMessageBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof postChatMessage>>,
+  TError,
+  { id: number; data: BodyType<PostChatMessageBody> },
+  TContext
+> => {
+  return useMutation(getPostChatMessageMutationOptions(options));
+};
+
+/**
+ * @summary List all anime series
+ */
+export const getListSeriesUrl = () => {
+  return `/api/series`;
+};
+
+export const listSeries = async (options?: RequestInit): Promise<Series[]> => {
+  return customFetch<Series[]>(getListSeriesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListSeriesQueryKey = () => {
+  return [`/api/series`] as const;
+};
+
+export const getListSeriesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSeries>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listSeries>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSeriesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSeries>>> = ({
+    signal,
+  }) => listSeries({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSeries>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListSeriesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSeries>>
+>;
+export type ListSeriesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all anime series
+ */
+
+export function useListSeries<
+  TData = Awaited<ReturnType<typeof listSeries>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listSeries>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSeriesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a new series
+ */
+export const getCreateSeriesUrl = () => {
+  return `/api/series`;
+};
+
+export const createSeries = async (
+  createSeriesBody: CreateSeriesBody,
+  options?: RequestInit,
+): Promise<Series> => {
+  return customFetch<Series>(getCreateSeriesUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createSeriesBody),
+  });
+};
+
+export const getCreateSeriesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSeries>>,
+    TError,
+    { data: BodyType<CreateSeriesBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createSeries>>,
+  TError,
+  { data: BodyType<CreateSeriesBody> },
+  TContext
+> => {
+  const mutationKey = ["createSeries"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createSeries>>,
+    { data: BodyType<CreateSeriesBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createSeries(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateSeriesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createSeries>>
+>;
+export type CreateSeriesMutationBody = BodyType<CreateSeriesBody>;
+export type CreateSeriesMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a new series
+ */
+export const useCreateSeries = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSeries>>,
+    TError,
+    { data: BodyType<CreateSeriesBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createSeries>>,
+  TError,
+  { data: BodyType<CreateSeriesBody> },
+  TContext
+> => {
+  return useMutation(getCreateSeriesMutationOptions(options));
+};
+
+/**
+ * @summary Get a single series with its episodes
+ */
+export const getGetSeriesUrl = (id: number) => {
+  return `/api/series/${id}`;
+};
+
+export const getSeries = async (
+  id: number,
+  options?: RequestInit,
+): Promise<SeriesWithEpisodes> => {
+  return customFetch<SeriesWithEpisodes>(getGetSeriesUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSeriesQueryKey = (id: number) => {
+  return [`/api/series/${id}`] as const;
+};
+
+export const getGetSeriesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSeries>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSeries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSeriesQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSeries>>> = ({
+    signal,
+  }) => getSeries(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getSeries>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetSeriesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSeries>>
+>;
+export type GetSeriesQueryError = ErrorType<void>;
+
+/**
+ * @summary Get a single series with its episodes
+ */
+
+export function useGetSeries<
+  TData = Awaited<ReturnType<typeof getSeries>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSeries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSeriesQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update series metadata
+ */
+export const getUpdateSeriesUrl = (id: number) => {
+  return `/api/series/${id}`;
+};
+
+export const updateSeries = async (
+  id: number,
+  createSeriesBody: CreateSeriesBody,
+  options?: RequestInit,
+): Promise<Series> => {
+  return customFetch<Series>(getUpdateSeriesUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createSeriesBody),
+  });
+};
+
+export const getUpdateSeriesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSeries>>,
+    TError,
+    { id: number; data: BodyType<CreateSeriesBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateSeries>>,
+  TError,
+  { id: number; data: BodyType<CreateSeriesBody> },
+  TContext
+> => {
+  const mutationKey = ["updateSeries"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateSeries>>,
+    { id: number; data: BodyType<CreateSeriesBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateSeries(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateSeriesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateSeries>>
+>;
+export type UpdateSeriesMutationBody = BodyType<CreateSeriesBody>;
+export type UpdateSeriesMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update series metadata
+ */
+export const useUpdateSeries = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSeries>>,
+    TError,
+    { id: number; data: BodyType<CreateSeriesBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateSeries>>,
+  TError,
+  { id: number; data: BodyType<CreateSeriesBody> },
+  TContext
+> => {
+  return useMutation(getUpdateSeriesMutationOptions(options));
+};
+
+/**
+ * @summary Delete a series (does not delete episodes)
+ */
+export const getDeleteSeriesUrl = (id: number) => {
+  return `/api/series/${id}`;
+};
+
+export const deleteSeries = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteSeriesUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteSeriesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSeries>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteSeries>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteSeries"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteSeries>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteSeries(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteSeriesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteSeries>>
+>;
+
+export type DeleteSeriesMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a series (does not delete episodes)
+ */
+export const useDeleteSeries = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSeries>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteSeries>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteSeriesMutationOptions(options));
+};

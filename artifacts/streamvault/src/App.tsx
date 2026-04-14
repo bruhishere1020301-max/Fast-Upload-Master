@@ -8,6 +8,8 @@ import Home from "@/pages/home";
 import Upload from "@/pages/upload";
 import Library from "@/pages/library";
 import Watch from "@/pages/watch";
+import SeriesPage from "@/pages/series";
+import SeriesDetail from "@/pages/series-detail";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -27,6 +29,8 @@ function Router() {
         <Route path="/upload" component={Upload} />
         <Route path="/library" component={Library} />
         <Route path="/watch/:id" component={Watch} />
+        <Route path="/series" component={SeriesPage} />
+        <Route path="/series/:id" component={SeriesDetail} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
